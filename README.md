@@ -1,4 +1,9 @@
-# Toolpad
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Resources/Logo/wordmark-white.svg">
+    <img alt="Toolpad" src="Resources/Logo/wordmark-black.svg" width="360">
+  </picture>
+</h1>
 
 Control your Mac from an Xbox or PlayStation controller. Move the pointer, click, type shortcuts and switch windows, and hold a trigger or bumper for more buttons. It also buzzes when an [OpenCode](https://opencode.ai) session needs an answer, and works with [Hex](https://anoma.ly/hex) for voice dictation.
 

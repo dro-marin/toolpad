@@ -23,6 +23,7 @@ swiftc -O \
     -o "$APP/Contents/MacOS/$APP_NAME"
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 cp -R Resources/Licenses "$APP/Contents/Resources/"
 cp Resources/Fonts/*.ttf Resources/Fonts/*.txt "$APP/Contents/Resources/Fonts/"
 
