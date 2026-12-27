@@ -229,7 +229,7 @@ While running, the app writes `~/Library/Application Support/Toolpad/runtime.jso
 ./build/Toolpad.app/Contents/MacOS/Toolpad --render-cheatsheet out.png --appearance dark
 ```
 
-- `scripts/test.sh` runs the core state-machine suite, rebuilds the app, and runs `--selftest`: it posts real key and scroll events through a tap that swallows them, checks the modifier key down/up sequence around a chord, checks that shortcuts carry the same flags as a real keyboard, posts a live pointer event at the current cursor position, checks mouse event construction without posting (click states, drag deltas, right/middle clicks), verifies leader-sequence timing and, if Hex is installed, runs `hex --help`.
+- `scripts/test.sh` runs the core state-machine suite, tries the Hex 4 commands against a stand-in socket, rebuilds the app, and runs `--selftest`: it posts real key and scroll events through a tap that swallows them, checks the modifier key down/up sequence around a chord, checks that shortcuts carry the same flags as a real keyboard, posts a live pointer event at the current cursor position, checks mouse event construction without posting (click states, drag deltas, right/middle clicks), verifies leader-sequence timing and, if Hex 3 is installed, runs `hex --help`.
 - `--agents` lists what the OpenCode plugin reports; `--rumble` plays the three buzz patterns.
 - `--windows` lists the windows that switching will cycle through, without touching them.
 - `--probe [seconds]` prints permission state and logs controller input it sees.
@@ -239,11 +239,12 @@ While running, the app writes `~/Library/Application Support/Toolpad/runtime.jso
 
 ```
 Sources/ToolpadCore/   PadState, Action/KeyParser, Config, Engine, AppProfile, AgentTracker (pure Swift, tested)
-Sources/ToolpadApp/    ControllerMonitor, EventPoster, ActionExecutor, WindowCycler, HexRunner, AgentCenter, Rumbler, Overlay,
+Sources/ToolpadApp/    ControllerMonitor, EventPoster, ActionExecutor, WindowCycler, HexRunner, BloodHexClient, AgentCenter, Rumbler, Overlay,
                        AppDelegate, Theme, CheatSheetView, Probe, SelfTest
 opencode-plugin/       reports OpenCode tab status and switches tabs on request
 Resources/Fonts/       InterVariable + Open Mono (with licenses)
 Tests/main.swift       core test suite
+Tests/Hex/             Hex 4 commands against a stand-in socket
 scripts/build.sh       build + optional install
 scripts/setup-signing.sh  one-time stable code-signing identity in the login keychain
 scripts/test.sh        core tests + build + selftest
@@ -256,7 +257,8 @@ scripts/test.sh        core tests + build + selftest
 - Toolpad does not take the controller away from other apps, so a game in front still gets the same buttons. Pause Toolpad while gaming.
 - The controller does nothing while the Mac is locked.
 - OpenCode actions are ordinary keystrokes sent to the focused window. Tab switching and agent alerts need the plugin.
-- Hex actions need an official build of the Hex app, signed by Anomaly, with its `hex` command in `~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`.
+- Hex actions need an official build of the Hex app, signed by Anomaly. Hex 4 (Blood Hex) has to be running; if it is closed, starting something opens it. Hex 3 needs its `hex` command in `~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`. If both are installed and Hex 4 is closed, Hex 3 is used.
+- With Hex 4, custom `hex:` actions work only for the commands on the default buttons, and **Paste last dictation** presses `⌥⇧V`. If you changed that shortcut in Hex, set the button to your own keys, such as `"x": "cmd+shift+v"`.
 
 ## Privacy
 

@@ -1,11 +1,22 @@
-import Foundation
+import AppKit
 import Security
 
-/// Runs the local Hex CLI without blocking the input loop.
+/// Sends commands to Hex without blocking the input loop: over its socket for Hex 4 (Blood Hex), or by
+/// running the `hex` command for Hex 3.
 ///
 /// Commands start in order. A command that hangs holds the next one up for a moment only, so
 /// "stop dictation" always gets through.
 final class HexRunner {
+    var bloodHex = BloodHexClient()
+    /// Replaced in tests, so they never touch a real Hex.
+    var findCLI: () -> URL? = { HexRunner.hexURL }
+    var findApp: () -> URL? = { BloodHexClient.appURL }
+    var openApp: (URL) -> Void = { app in
+        let quietly = NSWorkspace.OpenConfiguration()
+        quietly.activates = false
+        NSWorkspace.shared.openApplication(at: app, configuration: quietly)
+    }
+
     private let queue = DispatchQueue(label: "ai.buildx.toolpad.hex", qos: .userInitiated)
     private var previous: DispatchGroup?
     private let quitLock = NSLock()
@@ -29,12 +40,13 @@ final class HexRunner {
         ]
         return candidates.lazy
             .map { $0.resolvingSymlinksInPath() }
-            .first { FileManager.default.isExecutableFile(atPath: $0.path) && isHex($0) }
+            // Hex 4's program takes other arguments, and started without them it opens a second app.
+            .first { $0.lastPathComponent != "blood-hex" && FileManager.default.isExecutableFile(atPath: $0.path) && isHex($0) }
     }
 
-    static var isInstalled: Bool { hexURL != nil }
+    static var isInstalled: Bool { hexURL != nil || BloodHexClient.appURL != nil }
     var isAvailable: Bool { Self.isInstalled }
-    var executablePath: String? { Self.hexURL?.path }
+    var executablePath: String? { Self.hexURL?.path ?? BloodHexClient.appURL?.path }
 
     static func isHex(_ url: URL) -> Bool {
         // Checking takes up to half a second, so the answer is kept until the file changes. Unlike the
@@ -65,14 +77,58 @@ final class HexRunner {
         _ = done.wait(timeout: .now() + timeout)
     }
 
-    /// Runs `hex <args>`. Completion is called on the main queue.
-    func run(args: [String], completion: @escaping (Int32, String?) -> Void) {
+    /// Runs `hex <args>`. Completion is called on the main queue, and so is `pressKeys` when Hex 4 has only a
+    /// shortcut for it.
+    func run(args: [String], pressKeys: @escaping (KeyStroke) -> Void = { _ in }, completion: @escaping (Int32, String?) -> Void) {
         queue.async { [self] in
-            guard let hexURL = Self.hexURL else {
-                DispatchQueue.main.async { completion(-1, "Hex not found") }
+            let result: (status: Int32, error: String?)
+            if let answer = askBloodHex(args, pressKeys: pressKeys) {
+                result = answer
+            } else if let hexURL = findCLI() {
+                run(hexURL, args: args, completion: completion)
                 return
+            } else if let app = findApp() {
+                if BloodHexRequest(args: args)?.opensHex == true && !isQuitting {
+                    openApp(app)
+                    result = (-1, "Hex is not answering. Opening it now; try again in a moment")
+                } else {
+                    result = (-1, "Hex is not running")
+                }
+            } else {
+                result = (-1, "Hex not found")
             }
-            run(hexURL, args: args, completion: completion)
+            DispatchQueue.main.async { completion(result.status, result.error) }
+        }
+    }
+
+    private var isQuitting: Bool { quitLock.withLock { quitting } }
+
+    /// Nil when Hex 4 is not listening.
+    private func askBloodHex(_ args: [String], pressKeys: @escaping (KeyStroke) -> Void) -> (status: Int32, error: String?)? {
+        func send(_ command: String) -> (ok: Bool, text: String)? { bloodHex.send(command, hurry: { self.isQuitting }) }
+
+        guard let request = BloodHexRequest(args: args) else {
+            guard send("state") != nil else { return nil }
+            return (2, "Hex 4 has no \"\(args.joined(separator: " "))\" command")
+        }
+        switch request {
+        case .command(let command):
+            guard let reply = send(command) else { return nil }
+            return reply.ok ? (0, nil) : (1, String(reply.text.prefix(240)))
+        case .pasteLast:
+            guard let reply = send("get paste_last_hotkey") else { return nil }
+            guard reply.ok else { return (1, String(reply.text.prefix(240))) }
+            guard BloodHexRequest.pasteLastSettings.contains(reply.text) else {
+                return (1, "Hex's Paste last shortcut is not ⌥⇧V. Set this button to your shortcut instead")
+            }
+            DispatchQueue.main.async { pressKeys(BloodHexRequest.pasteLastStroke) }
+            return (0, nil)
+        case .hideWindow:
+            guard send("state") != nil else { return nil }
+            DispatchQueue.main.async {
+                NSRunningApplication.runningApplications(withBundleIdentifier: BloodHexClient.bundleID).forEach { $0.hide() }
+            }
+            return (0, nil)
         }
     }
 
@@ -82,7 +138,7 @@ final class HexRunner {
     }
 
     private func run(_ url: URL, args: [String], completion: @escaping (Int32, String?) -> Void) {
-        _ = previous?.wait(timeout: .now() + (quitLock.withLock { quitting } ? 0.2 : Self.patience))
+        _ = previous?.wait(timeout: .now() + (isQuitting ? 0.2 : Self.patience))
 
         let process = Process()
         process.executableURL = url

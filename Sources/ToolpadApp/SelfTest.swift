@@ -314,7 +314,7 @@ func runSelfTest() -> Int32 {
     probe.stop()
 
     // 6. If Hex is installed, its CLI launches from the app and reports its exit status.
-    if executor.hex.isAvailable {
+    if let path = executor.hex.executablePath, !path.hasSuffix(".app"), executor.hex.bloodHex.send("state") == nil {
         let semaphore = DispatchSemaphore(value: 0)
         var hexStatus: Int32 = -99
         executor.hex.run(args: ["--help"]) { status, error in

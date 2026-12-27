@@ -10,7 +10,7 @@ func runProbe(seconds: Double) {
     print("Post event access: \(CGPreflightPostEventAccess())")
     print("Listen event access: \(CGPreflightListenEventAccess())")
     print("Input monitoring: \(Permissions.inputMonitoring)")
-    print("hex CLI: \(HexRunner().executablePath ?? "not found")")
+    print("Hex: \(HexRunner().executablePath ?? "not found")")
     print("config: \(ResolvedConfig.configURL.path)")
 
     let monitor = ControllerMonitor()
