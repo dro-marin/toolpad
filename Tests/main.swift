@@ -624,6 +624,31 @@ do {
     check(("a" + String(repeating: "\u{0301}", count: 5000)).plainText().unicodeScalars.count <= 800, "stacked marks are cut too")
 }
 
+// MARK: - Hex 4
+
+do {
+    for layer in Layer.allCases {
+        for button in PadButton.allCases {
+            let binding = defaults.binding(layer, button)
+            for action in [binding.press, binding.release] {
+                if case .hex(let args) = action { check(BloodHexRequest(args: args) != nil, "Hex 4 can do \(args)") }
+            }
+        }
+    }
+    equal(BloodHexRequest(args: ["dictation", "start"]), .command("start"), "Hex 4 dictation")
+    equal(BloodHexRequest(args: ["screenshot", "--pick"]), .command("capture area"), "Hex 4 area screenshot")
+    check(BloodHexRequest(args: ["dictation", "start\nquit"]) == nil, "nothing extra slips into a command")
+    check(BloodHexRequest(args: []) == nil, "an empty command is refused")
+    check(BloodHexRequest.parse(reply: "ok\nok starting\n")! == (true, "ok starting"), "Hex 4 reply")
+    check(BloodHexRequest.parse(reply: "err\nerr busy\n")! == (false, "busy"), "Hex 4 refusal")
+    check(BloodHexRequest.parse(reply: "") == nil && BloodHexRequest.parse(reply: "okay") == nil, "not a Hex 4 reply")
+    equal(BloodHexRequest.pasteLastStroke.display, "⌥⇧V", "Hex 4 paste last shortcut")
+    for args in [["dictation", "stop"], ["dictation", "cancel"], ["meetings", "stop"], ["window", "hide"]] {
+        equal(BloodHexRequest(args: args)?.opensHex, false, "\(args) never opens a closed Hex")
+    }
+    equal(BloodHexRequest(args: ["dictation", "start"])?.opensHex, true, "starting opens a closed Hex")
+}
+
 // MARK: - Without Hex
 
 do {

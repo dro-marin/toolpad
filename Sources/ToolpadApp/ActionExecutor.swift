@@ -72,7 +72,11 @@ final class ActionExecutor {
             onLastAction?(displayLabel(for: item))
 
         case .hex(let args):
-            hex.run(args: args) { [weak self] status, error in
+            let run = sequenceRun
+            hex.run(args: args, pressKeys: { [weak self] stroke in
+                guard let self, self.sequenceRun == run else { return }
+                self.poster.tap(stroke)
+            }) { [weak self] status, error in
                 self?.onHexResult?(args, status, error)
             }
             onLastAction?(displayLabel(for: item))
